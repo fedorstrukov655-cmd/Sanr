@@ -1,0 +1,88 @@
+package com.example.client.gui;
+
+import com.example.client.ClientMod;
+import com.example.client.module.Module;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
+
+import java.util.List;
+
+public final class ClickGuiScreen extends Screen {
+    private static final int RAIL_WIDTH = 28;
+    private static final int COLS = 3;
+    private static final int ROW_HEIGHT = 22;
+    private static final int GAP = 6;
+
+    private double scrollY;
+
+    public ClickGuiScreen() {
+        super(Text.literal("ClickGUI"));
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        int panelW = Math.min(this.width - 40, 760);
+        int panelH = Math.min(this.height - 40, 440);
+        int x0 = (this.width - panelW) / 2;
+        int y0 = (this.height - panelH) / 2;
+
+        // Фон окна и левый rail
+        context.fill(x0, y0, x0 + panelW, y0 + panelH, 0xE6101214);
+        context.fill(x0, y0, x0 + RAIL_WIDTH, y0 + panelH, 0xFF16191D);
+
+        int contentX = x0 + RAIL_WIDTH + 10;
+        int contentY = y0 + 34;
+        int contentW = panelW - RAIL_WIDTH - 20;
+        int contentH = panelH - 44;
+
+        context.enableScissor(contentX, contentY, contentX + contentW, contentY + contentH);
+
+        List<Module> modules = ClientMod.MODULES.getAll();
+        int colW = (contentW - GAP * (COLS - 1)) / COLS;
+
+        for (int i = 0; i < modules.size(); i++) {
+            Module m = modules.get(i);
+            int col = i % COLS;
+            int row = i / COLS;
+
+            int rx = contentX + col * (colW + GAP);
+            int ry = contentY + row * (ROW_HEIGHT + GAP) - (int) scrollY;
+
+            boolean hovered = mouseX >= rx && mouseX <= rx + colW && mouseY >= ry && mouseY <= ry + ROW_HEIGHT;
+            int bg = m.isEnabled() ? 0xFF1F2924 : (hovered ? 0xFF1D2126 : 0xFF171A1E);
+
+            context.fill(rx, ry, rx + colW, ry + ROW_HEIGHT, bg);
+            context.drawText(this.textRenderer, m.getName(), rx + 8, ry + 7, 0xFFE6EAEF, false);
+
+            // Компактный тумблер справа
+            int swW = 20, swH = 10;
+            int sx = rx + colW - swW - 8;
+            int sy = ry + (ROW_HEIGHT - swH) / 2;
+            context.fill(sx, sy, sx + swW, sy + swH, m.isEnabled() ? 0xFF4ADE80 : 0xFF3A4048);
+            int knobX = m.isEnabled() ? (sx + swW - swH + 1) : (sx + 1);
+            context.fill(knobX, sy + 1, knobX + swH - 2, sy + swH - 1, 0xFFFFFFFF);
+        }
+
+        context.disableScissor();
+        super.render(context, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        scrollY = Math.max(0, scrollY - verticalAmount * 18);
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Здесь удобно переиспользовать те же rx/ry/colW через helper-метод,
+        // чтобы хитбоксы клика никогда не расходились с рендером.
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean shouldPause() {
+        return false;
+    }
+}
